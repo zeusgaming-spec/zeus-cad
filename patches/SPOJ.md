@@ -21,3 +21,4 @@ Napojení do `index.html` – před `<button id="t_markcut"`:
    - `ser`: přidat `spoj: u.spoj ? JSON.parse(JSON.stringify(u.spoj)) : undefined`
    - `applyEdit(obj, toolGeo, add, msg, extra)` – 5. parametr; za vytvoření `const o = {...}` přidat `if (extra) Object.assign(o, extra);`
    - `buildParams(m)`: hned za `box.innerHTML = '';` přidat `if (m.userData.spoj) spojParams(m, box);`
+7. `applyEdit` na konci `try` bloku vrací nový díl: za `showLines(null);` přidat `return m;` (živá úprava rozměrů spoje ho znovu vybere).
