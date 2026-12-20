@@ -51,14 +51,14 @@ function spojStart(h) {
   const mm = document.createElement('span'); mm.textContent = 'mm'; const ok = document.createElement('button'); ok.textContent = 'Použít';
   const rt = document.createElement('button'); rt.textContent = '↻ Otočit 90°'; rt.title = 'Otočí výstupek/drážku o 90° (směr zasouvání). Druhý díl se otočí stejně.';
   rt.onclick = () => { turn(); spojP.rot = !spojP.rot; upd(); };
+  const dim = (lab, k) => { const l = document.createElement('span'); l.textContent = lab; const i = document.createElement('input'); i.type = 'number'; i.step = '0.5'; i.min = '0'; i.style.width = '52px';
+    i.oninput = () => { spojP[k] = Math.max(0, +i.value || 0); upd(false); }; i.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') go(); if (ev.key === 'Escape') cancelPending(); }; return [l, i]; };
+  const [wl, wi] = dim('Šířka', 'w'), [hl, hi] = dim('Hloubka', 'L'), [dl, di] = dim('Délka', 'D');
   mdT(); ePop.append(md, rt, ty, wl, wi, hl, hi, dl, di, cl, ci, mm, ok, inf);
   md.onclick = () => { spojP.mode = spojP.mode === 'add' ? 'cut' : 'add'; mdT(); upd(); };
   ty.onchange = () => { spojP.type = ty.value; upd(); };
   ci.oninput = () => { const v = +ci.value; if (v >= 0) { spojP.c = v; upd(); } };
   ci.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') go(); if (ev.key === 'Escape') cancelPending(); };
-  const dim = (lab, k) => { const l = document.createElement('span'); l.textContent = lab; const i = document.createElement('input'); i.type = 'number'; i.step = '0.5'; i.min = '0'; i.style.width = '52px';
-    i.oninput = () => { spojP[k] = Math.max(0, +i.value || 0); upd(false); }; i.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') go(); if (ev.key === 'Escape') cancelPending(); }; return [l, i]; };
-  const [wl, wi] = dim('Šířka', 'w'), [hl, hi] = dim('Hloubka', 'L'), [dl, di] = dim('Délka', 'D');
   const go = () => { const add = spojP.mode === 'add', r = spojGeo(F, add); if (r.err) return toast(r.err); cancelPending();
     applyEdit(F.obj, r.g, add, add ? 'Výstupek hotový – teď klikni na protější stěnu druhého dílu (Drážka)' : 'Drážka hotová');
     spojP.mode = add ? 'cut' : 'add'; if (!add) { spojP.w = spojP.L = spojP.D = 0; spojP.rot = false; } };
