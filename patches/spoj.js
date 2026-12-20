@@ -1,6 +1,6 @@
 
 // ---------- Spoj na stěnu: rybina nebo kolíky (výstupek na jednom dílu, drážka na druhém) ----------
-const spojP = { mode: 'add', type: 'auto', c: 0.2 };
+const spojP = { mode: 'add', type: 'auto', c: 0.2, rot: false };
 function spojFrame(obj, reg, point) { // osy plochy + úsek materiálu pod kliknutím (automaticky na střed stěny)
   const n = reg.normal.clone(), ref = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, -1);
   const v = ref.addScaledVector(n, -ref.dot(n)).normalize(), u = v.clone().cross(n).normalize();
@@ -39,13 +39,16 @@ function spojGeo(F, add) {
 }
 function spojStart(h) {
   const F = h.F; ePending = { kind: 'spoj' };
+  const turn = () => { F.A = F.A.clone().cross(F.n).normalize(); [F.wa, F.wl] = [F.wl, F.wa]; }; if (spojP.rot) turn();
   const upd = () => { const r = spojGeo(F, spojP.mode === 'add'); showPreview(r.g || null, ePrevMatCut); inf.textContent = r.err || ((r.k === 'rybina' ? 'Rybina' : 'Kolíky') + ' · stěna ' + F.wa.toFixed(1) + ' × ' + F.wl.toFixed(1) + ' mm'); return r; };
   ePop.innerHTML = ''; const inf = document.createElement('span');
   const md = document.createElement('button'), mdT = () => md.textContent = spojP.mode === 'add' ? '➕ Výstupek' : '✂ Drážka';
   const ty = document.createElement('select'); [['auto', 'Automaticky'], ['rybina', 'Rybina'], ['koliky', 'Kolíky']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; ty.append(o); }); ty.value = spojP.type;
   const cl = document.createElement('span'); cl.textContent = 'Vůle'; const ci = document.createElement('input'); ci.type = 'number'; ci.step = '0.05'; ci.min = '0'; ci.value = spojP.c; ci.style.width = '56px';
   const mm = document.createElement('span'); mm.textContent = 'mm'; const ok = document.createElement('button'); ok.textContent = 'Použít';
-  mdT(); ePop.append(md, ty, cl, ci, mm, ok, inf);
+  const rt = document.createElement('button'); rt.textContent = '↻ Otočit 90°'; rt.title = 'Otočí výstupek/drážku o 90° (směr zasouvání). Druhý díl se otočí stejně.';
+  rt.onclick = () => { turn(); spojP.rot = !spojP.rot; upd(); };
+  mdT(); ePop.append(md, rt, ty, cl, ci, mm, ok, inf);
   md.onclick = () => { spojP.mode = spojP.mode === 'add' ? 'cut' : 'add'; mdT(); upd(); };
   ty.onchange = () => { spojP.type = ty.value; upd(); };
   ci.oninput = () => { const v = +ci.value; if (v >= 0) { spojP.c = v; upd(); } };
