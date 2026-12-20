@@ -43,7 +43,7 @@ function spojStart(h) {
   const turn = () => { F.A = F.A.clone().cross(F.n).normalize(); [F.wa, F.wl] = [F.wl, F.wa]; }; if (spojP.rot) turn();
   const f1 = v => String(Math.round(v * 10) / 10);
   const upd = (fill = true) => { const r = spojGeo(F, spojP.mode === 'add');
-    if (r.dims) { if (fill) { wi.value = f1(r.dims.w); hi.value = f1(r.dims.L); if (r.dims.D) di.value = f1(r.dims.D); } dl.style.display = di.style.display = r.dims.D ? '' : 'none'; } showPreview(r.g || null, ePrevMatCut); inf.textContent = r.err || ((r.k === 'rybina' ? 'Rybina' : 'Kolíky') + ' · stěna ' + F.wa.toFixed(1) + ' × ' + F.wl.toFixed(1) + ' mm'); return r; };
+ showPreview(r.g || null, ePrevMatCut); inf.textContent = r.err || ((r.k === 'rybina' ? 'Rybina' : 'Kolíky') + ' · stěna ' + F.wa.toFixed(1) + ' × ' + F.wl.toFixed(1) + ' mm'); return r; };
   ePop.innerHTML = ''; const inf = document.createElement('span');
   const md = document.createElement('button'), mdT = () => md.textContent = spojP.mode === 'add' ? '➕ Výstupek' : '✂ Drážka';
   const ty = document.createElement('select'); [['auto', 'Automaticky'], ['rybina', 'Rybina'], ['koliky', 'Kolíky']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; ty.append(o); }); ty.value = spojP.type;
@@ -51,16 +51,29 @@ function spojStart(h) {
   const mm = document.createElement('span'); mm.textContent = 'mm'; const ok = document.createElement('button'); ok.textContent = 'Použít';
   const rt = document.createElement('button'); rt.textContent = '↻ Otočit 90°'; rt.title = 'Otočí výstupek/drážku o 90° (směr zasouvání). Druhý díl se otočí stejně.';
   rt.onclick = () => { turn(); spojP.rot = !spojP.rot; upd(); };
-  const dim = (lab, k) => { const l = document.createElement('span'); l.textContent = lab; const i = document.createElement('input'); i.type = 'number'; i.step = '0.5'; i.min = '0'; i.style.width = '52px';
-    i.oninput = () => { spojP[k] = Math.max(0, +i.value || 0); upd(false); }; i.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') go(); if (ev.key === 'Escape') cancelPending(); }; return [l, i]; };
-  const [wl, wi] = dim('Šířka', 'w'), [hl, hi] = dim('Hloubka', 'L'), [dl, di] = dim('Délka', 'D');
-  mdT(); ePop.append(md, rt, ty, wl, wi, hl, hi, dl, di, cl, ci, mm, ok, inf);
+  mdT(); ePop.append(md, rt, ty, cl, ci, mm, ok, inf);
   md.onclick = () => { spojP.mode = spojP.mode === 'add' ? 'cut' : 'add'; mdT(); upd(); };
   ty.onchange = () => { spojP.type = ty.value; upd(); };
   ci.oninput = () => { const v = +ci.value; if (v >= 0) { spojP.c = v; upd(); } };
   ci.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') go(); if (ev.key === 'Escape') cancelPending(); };
   const go = () => { const add = spojP.mode === 'add', r = spojGeo(F, add); if (r.err) return toast(r.err); cancelPending();
-    applyEdit(F.obj, r.g, add, add ? 'Výstupek hotový – teď klikni na protější stěnu druhého dílu (Drážka)' : 'Drážka hotová');
-    spojP.mode = add ? 'cut' : 'add'; if (!add) { spojP.w = spojP.L = spojP.D = 0; spojP.rot = false; } };
+    const sp = { F: { n: F.n.toArray(), A: F.A.toArray(), c: F.c.toArray(), wa: F.wa, wl: F.wl }, add, type: spojP.type, c: spojP.c, w: r.dims.w, L: r.dims.L, D: r.dims.D || 0 };
+    applyEdit(F.obj, r.g, add, add ? 'Výstupek hotový – teď klikni na protější stěnu druhého dílu (Drážka)' : 'Drážka hotová', { spoj: sp });
+    spojP.mode = add ? 'cut' : 'add'; if (!add) { spojP.rot = false; spojP.w = spojP.L = spojP.D = 0; } };
   ok.onclick = go; Object.assign(ePop.style, { left: 'auto', top: 'auto', right: '16px', bottom: '16px', transform: 'none', display: 'flex' }); upd();
+}
+
+function spojParams(m, box) { // rozměry hotového spoje – úprava přepočítá výstupek/drážku na původním dílu
+  const S = m.userData.spoj, ch = m.userData.children?.[0]; if (!ch) return;
+  const h = document.createElement('h2'); h.textContent = 'Spoj (' + (S.add ? 'výstupek' : 'drážka') + ')'; box.appendChild(h);
+  const vals = { w: S.w, L: S.L, D: S.D, c: S.c }, rows = [['w', 'Šířka mm'], ['L', 'Hloubka mm']].concat(S.D ? [['D', 'Délka mm']] : []).concat(S.add ? [] : [['c', 'Vůle mm']]);
+  for (const [k, lab] of rows) { const row = document.createElement('div'); row.className = 'f'; const l = document.createElement('label'); l.textContent = lab; const i = document.createElement('input'); i.type = 'number'; i.step = k === 'c' ? '0.05' : '0.5'; i.min = '0'; i.value = Math.round(vals[k] * 100) / 100;
+    i.oninput = () => { vals[k] = Math.max(0, +i.value || 0); }; i.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') go(); }; row.append(l, i); box.appendChild(row); }
+  const b = document.createElement('button'); b.textContent = 'Použít rozměry spoje'; b.style.width = '100%'; box.appendChild(b);
+  const go = () => { if (grouping) return; const F = { obj: null, n: new THREE.Vector3().fromArray(S.F.n), A: new THREE.Vector3().fromArray(S.F.A), c: new THREE.Vector3().fromArray(S.F.c), wa: S.F.wa, wl: S.F.wl };
+    const keep = { ...spojP }; Object.assign(spojP, { type: S.type, c: vals.c, w: vals.w, L: vals.L, D: vals.D }); const r = spojGeo(F, S.add); Object.assign(spojP, keep); if (S.add) Object.assign(spojP, { w: vals.w, L: vals.L, D: vals.D }); // drážka na druhém dílu pak sedí
+    if (r.err) return toast(r.err);
+    push(); select([]); const orig = makeMesh(JSON.parse(JSON.stringify(ch))); removeMesh(m);
+    applyEdit(orig, r.g, S.add, 'Rozměry spoje změněny', { spoj: { ...S, c: vals.c, w: vals.w, L: vals.L, D: vals.D } }); };
+  b.onclick = go;
 }

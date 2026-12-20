@@ -16,3 +16,8 @@ Napojení do `index.html` – před `<button id="t_markcut"`:
 5. V `cancelPending()` hned za `ePop.style.display = 'none';` přidat:
    `Object.assign(ePop.style, { right: '', bottom: '', transform: '' });`
    (okénko Spoje se ukazuje vpravo dole a ostatní nástroje ho pak musí mít zase u kurzoru)
+6. Úprava rozměrů hotového spoje (v panelu Vlastnosti):
+   - `makeMesh`: do `ud` přidat `spoj: o.spoj ? JSON.parse(JSON.stringify(o.spoj)) : undefined`
+   - `ser`: přidat `spoj: u.spoj ? JSON.parse(JSON.stringify(u.spoj)) : undefined`
+   - `applyEdit(obj, toolGeo, add, msg, extra)` – 5. parametr; za vytvoření `const o = {...}` přidat `if (extra) Object.assign(o, extra);`
+   - `buildParams(m)`: hned za `box.innerHTML = '';` přidat `if (m.userData.spoj) spojParams(m, box);`
