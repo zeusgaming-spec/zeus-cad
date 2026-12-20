@@ -22,3 +22,4 @@ Napojení do `index.html` – před `<button id="t_markcut"`:
    - `applyEdit(obj, toolGeo, add, msg, extra)` – 5. parametr; za vytvoření `const o = {...}` přidat `if (extra) Object.assign(o, extra);`
    - `buildParams(m)`: hned za `box.innerHTML = '';` přidat `if (m.userData.spoj) spojParams(m, box);`
 7. `applyEdit` na konci `try` bloku vrací nový díl: za `showLines(null);` přidat `return m;` (živá úprava rozměrů spoje ho znovu vybere).
+8. Oprava kurzoru (křížek zůstával po vypnutí nástroje): v `app.js` nahradit všechny `document.body.style.cursor = editTool ? 'crosshair' : '';` za `document.body.style.cursor = '';` a v `setEditTool` ve větvi `else` přidat `document.body.style.cursor = '';`.
