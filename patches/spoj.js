@@ -56,5 +56,5 @@ function spojStart(h) {
   const go = () => { const add = spojP.mode === 'add', r = spojGeo(F, add); if (r.err) return toast(r.err); cancelPending();
     applyEdit(F.obj, r.g, add, add ? 'Výstupek hotový – teď klikni na protější stěnu druhého dílu (Drážka)' : 'Drážka hotová');
     spojP.mode = add ? 'cut' : 'add'; };
-  ok.onclick = go; const p = scr(F.c); ePop.style.left = p.x + 'px'; ePop.style.top = (p.y - 46) + 'px'; ePop.style.display = 'flex'; upd();
+  ok.onclick = go; Object.assign(ePop.style, { left: 'auto', top: 'auto', right: '16px', bottom: '16px', transform: 'none', display: 'flex' }); upd();
 }

@@ -13,3 +13,6 @@ Napojení do `app.js`:
 
 Napojení do `index.html` – před `<button id="t_markcut"`:
 `<button id="t_spoj" title="Spoj na stěnu – rybina nebo kolíky: výstupek na jeden díl, drážka s vůlí na druhý"><i class="ti ti-puzzle"></i><span>Spoj</span></button>`
+5. V `cancelPending()` hned za `ePop.style.display = 'none';` přidat:
+   `Object.assign(ePop.style, { right: '', bottom: '', transform: '' });`
+   (okénko Spoje se ukazuje vpravo dole a ostatní nástroje ho pak musí mít zase u kurzoru)
