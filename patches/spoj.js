@@ -1,0 +1,57 @@
+
+// ---------- Spoj na stěnu: rybina nebo kolíky (výstupek na jednom dílu, drážka na druhém) ----------
+const spojP = { mode: 'add', type: 'auto', c: 0.2 };
+function spojFrame(obj, reg, point) { // osy plochy + úsek materiálu pod kliknutím (automaticky na střed stěny)
+  const n = reg.normal.clone(), ref = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, -1);
+  const v = ref.addScaledVector(n, -ref.dot(n)).normalize(), u = v.clone().cross(n).normalize();
+  const o = point.clone(), uc = 0, vc = 0, U = [], V = [];
+  for (const e of reg.outline) { const a = e.u.clone().sub(o), b = e.v.clone().sub(o), au = a.dot(u), bu = b.dot(u), av = a.dot(v), bv = b.dot(v);
+    if ((au - uc) * (bu - uc) < 0) { const t = (uc - au) / (bu - au); V.push(av + t * (bv - av)); }
+    if ((av - vc) * (bv - vc) < 0) { const t = (vc - av) / (bv - av); U.push(au + t * (bu - au)); } }
+  const span = (L, x) => { L.sort((a, b) => a - b); let lo = null, hi = null; for (const y of L) { if (y <= x) lo = y; else { hi = y; break; } } return lo === null || hi === null ? null : [lo, hi]; };
+  const su = span(U, uc), sv = span(V, vc); if (!su || !sv) return null;
+  const c = o.clone().addScaledVector(u, (su[0] + su[1]) / 2).addScaledVector(v, (sv[0] + sv[1]) / 2);
+  const wu = su[1] - su[0], wv = sv[1] - sv[0];
+  // A = napříč (kratší rozměr), S = podél (delší rozměr = směr zasunutí rybiny)
+  const [A, wa, wl] = wu <= wv ? [u, wu, wv] : [v, wv, wu];
+  return { obj, n, A: A.clone(), c, wa, wl };
+}
+function spojKind(F) { const t = spojP.type === 'auto' ? (F.wa >= 8 ? 'rybina' : 'koliky') : spojP.type; return t; }
+function spojGeo(F, add) {
+  const k = spojKind(F), cl = add ? 0 : spojP.c, s = F.wa, parts = [];
+  if (k === 'rybina') {
+    if (s < 6) return { err: 'Stěna je tu jen ' + s.toFixed(1) + ' mm – na rybinu potřebuju aspoň 6 mm. Zkus Kolíky nebo silnější místo.' };
+    const a = s * 0.22, b = s * 0.34, L = Math.min(s * 0.5, 10), D = add ? F.wl : F.wl + 2;
+    const pts = add ? [[-a, -0.4], [a, -0.4], [b, L], [-b, L]] : [[-(a + cl), 0.4], [-(b + cl), -L - cl], [b + cl, -L - cl], [a + cl, 0.4]];
+    const sh = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])));
+    const g = new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: false }); g.translate(0, 0, -D / 2); parts.push(g);
+  } else {
+    if (s < 4) return { err: 'Stěna je tu jen ' + s.toFixed(1) + ' mm – na kolík potřebuju aspoň 4 mm.' };
+    const r = Math.min(2.5, s * 0.3), L = Math.min(8, Math.max(4, r * 3)), cnt = F.wl > r * 12 ? 2 : 1;
+    for (let i = 0; i < cnt; i++) { const z = cnt === 1 ? 0 : (i ? 1 : -1) * F.wl * 0.3;
+      const g = add ? new THREE.CylinderGeometry(r, r, L + 0.4, 32) : new THREE.CylinderGeometry(r + cl, r + cl, L + cl + 0.8, 32);
+      g.translate(0, add ? (L - 0.4) / 2 : -(L + cl) / 2 + 0.4, z); parts.push(g); }
+  }
+  const arr = []; for (const p of parts) { const q = p.index ? p.toNonIndexed() : p; arr.push(...q.attributes.position.array); p.dispose(); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+  const S = F.A.clone().cross(F.n).normalize(), M = new THREE.Matrix4().makeBasis(F.A, F.n, S).setPosition(F.c);
+  g.applyMatrix4(M); g.computeVertexNormals(); return { g, k };
+}
+function spojStart(h) {
+  const F = h.F; ePending = { kind: 'spoj' };
+  const upd = () => { const r = spojGeo(F, spojP.mode === 'add'); showPreview(r.g || null, ePrevMatCut); inf.textContent = r.err || ((r.k === 'rybina' ? 'Rybina' : 'Kolíky') + ' · stěna ' + F.wa.toFixed(1) + ' × ' + F.wl.toFixed(1) + ' mm'); return r; };
+  ePop.innerHTML = ''; const inf = document.createElement('span');
+  const md = document.createElement('button'), mdT = () => md.textContent = spojP.mode === 'add' ? '➕ Výstupek' : '✂ Drážka';
+  const ty = document.createElement('select'); [['auto', 'Automaticky'], ['rybina', 'Rybina'], ['koliky', 'Kolíky']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; ty.append(o); }); ty.value = spojP.type;
+  const cl = document.createElement('span'); cl.textContent = 'Vůle'; const ci = document.createElement('input'); ci.type = 'number'; ci.step = '0.05'; ci.min = '0'; ci.value = spojP.c; ci.style.width = '56px';
+  const mm = document.createElement('span'); mm.textContent = 'mm'; const ok = document.createElement('button'); ok.textContent = 'Použít';
+  mdT(); ePop.append(md, ty, cl, ci, mm, ok, inf);
+  md.onclick = () => { spojP.mode = spojP.mode === 'add' ? 'cut' : 'add'; mdT(); upd(); };
+  ty.onchange = () => { spojP.type = ty.value; upd(); };
+  ci.oninput = () => { const v = +ci.value; if (v >= 0) { spojP.c = v; upd(); } };
+  ci.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') go(); if (ev.key === 'Escape') cancelPending(); };
+  const go = () => { const add = spojP.mode === 'add', r = spojGeo(F, add); if (r.err) return toast(r.err); cancelPending();
+    applyEdit(F.obj, r.g, add, add ? 'Výstupek hotový – teď klikni na protější stěnu druhého dílu (Drážka)' : 'Drážka hotová');
+    spojP.mode = add ? 'cut' : 'add'; };
+  ok.onclick = go; const p = scr(F.c); ePop.style.left = p.x + 'px'; ePop.style.top = (p.y - 46) + 'px'; ePop.style.display = 'flex'; upd();
+}
