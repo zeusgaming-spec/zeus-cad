@@ -69,13 +69,28 @@ function spojParams(m, box) { // rozměry hotového spoje – úprava přepočí
   const h = document.createElement('h2'); h.textContent = 'Spoj (' + (S.add ? 'výstupek' : 'drážka') + ')'; box.appendChild(h);
   const vals = { w: S.w, L: S.L, D: S.D, c: S.c }, rows = [['w', 'Šířka mm'], ['L', 'Hloubka mm']].concat(S.D ? [['D', 'Délka mm']] : []).concat(S.add ? [] : [['c', 'Vůle mm']]);
   for (const [k, lab] of rows) { const row = document.createElement('div'); row.className = 'f'; const l = document.createElement('label'); l.textContent = lab; const i = document.createElement('input'); i.type = 'number'; i.step = k === 'c' ? '0.05' : '0.5'; i.min = '0'; i.value = Math.round(vals[k] * 100) / 100;
-    i.dataset.k = k; i.oninput = () => { const v = +String(i.value).replace(',', '.'); if (!(v > 0) && k !== 'c') return; vals[k] = Math.max(0, v || 0); clearTimeout(spojLiveT); spojLiveT = setTimeout(go, 350); }; i.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') { clearTimeout(spojLiveT); go(); } }; row.append(l, i); box.appendChild(row); }
+    i.dataset.k = k; i.oninput = () => { const v = +String(i.value).replace(',', '.'); if (!(v > 0) && k !== 'c') return; vals[k] = Math.max(0, v || 0); live(); }; i.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') { clearTimeout(spojLiveT); go(); } }; row.append(l, i); box.appendChild(row); }
   const b = document.createElement('button'); b.textContent = 'Použít rozměry spoje'; b.style.width = '100%'; box.appendChild(b);
-  const go = async () => { if (grouping) { clearTimeout(spojLiveT); spojLiveT = setTimeout(go, 300); return; } const fk = document.activeElement?.dataset?.k; const F = { obj: null, n: new THREE.Vector3().fromArray(S.F.n), A: new THREE.Vector3().fromArray(S.F.A), c: new THREE.Vector3().fromArray(S.F.c), wa: S.F.wa, wl: S.F.wl };
-    const keep = { ...spojP }; Object.assign(spojP, { type: S.type, c: vals.c, w: vals.w, L: vals.L, D: vals.D }); const r = spojGeo(F, S.add); Object.assign(spojP, keep); if (S.add) Object.assign(spojP, { w: vals.w, L: vals.L, D: vals.D }); // drážka na druhém dílu pak sedí
-    if (r.err) return toast(r.err);
-    select([]); const orig = makeMesh(JSON.parse(JSON.stringify(ch))); removeMesh(m);
-    const nm = await applyEdit(orig, r.g, S.add, 'Rozměry spoje změněny', { spoj: { ...S, c: vals.c, w: vals.w, L: vals.L, D: vals.D } });
-    if (nm) { select([nm]); if (fk) { const el = box.querySelector('input[data-k="' + fk + '"]'); if (el) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch {} } } } };
+  let busy = false, again = false, pushed = false;
+  const tool = () => { const F = { obj: null, n: new THREE.Vector3().fromArray(S.F.n), A: new THREE.Vector3().fromArray(S.F.A), c: new THREE.Vector3().fromArray(S.F.c), wa: S.F.wa, wl: S.F.wl };
+    const keep = { ...spojP }; Object.assign(spojP, { type: S.type, c: vals.c, w: vals.w, L: vals.L, D: vals.D }); const r = spojGeo(F, S.add); Object.assign(spojP, keep);
+    if (S.add && !r.err) Object.assign(spojP, { w: vals.w, L: vals.L, D: vals.D }); return r; };
+  const live = () => { const r = tool(); showPreview(r.g || null, ePrevMat); clearTimeout(spojLiveT); spojLiveT = setTimeout(go, 250); };
+  const go = async () => { // přepočet na místě: stejný díl, jen nová geometrie → nic nebliká, výběr i panel zůstanou
+    if (busy || grouping) { again = true; return; } const r = tool(); if (r.err) { showPreview(null); return toast(r.err); }
+    busy = true; if (!pushed) { push(); pushed = true; }
+    try {
+      const tmp = makeMesh(JSON.parse(JSON.stringify(ch))), target = worldArrays(tmp); removeMesh(tmp);
+      const tl = { pos: r.g.attributes.position.array.slice(), index: null }; r.g.dispose();
+      let pos = await csgRun(S.add ? [target, tl] : [target], S.add ? [] : [tl]);
+      if (!objs.includes(m)) return;
+      pos = csgSanitize(pos, S.add ? [target.pos, tl.pos] : [target.pos]);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const { g: ng, size, center } = normalize(g);
+      Object.assign(S, { c: vals.c, w: vals.w, L: vals.L, D: vals.D });
+      m.userData.geoId = putGeo(ng.attributes.position.array); m.userData.p0 = center.toArray(); m.userData.spoj = JSON.parse(JSON.stringify(S));
+      m.position.copy(center); m.rotation.set(0, 0, 0); m.scale.copy(size); regionCache.clear(); rebuild(m); select([m]);
+    } catch (e) { console.error(e); toast('Přepočet spoje se nepovedl'); }
+    finally { busy = false; showPreview(null); invalidate(); if (again) { again = false; go(); } }
+  };
   b.onclick = go;
 }
